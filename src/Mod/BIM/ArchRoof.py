@@ -512,7 +512,7 @@ class _Roof(ArchComponent.Component):
                 ptRidgeLst = find_inters(profilCurr["ridge"], profilOther["ridge"])
                 if not ptRidgeLst:
                     FreeCAD.Console.PrintWarning(
-                        translate("Arch", "Unable to determine a roof ridge intersection.\\n")
+                        translate("Arch", "Unable to determine a roof ridge intersection.\n")
                     )
                     return
                 ptProjLst = [ptRidgeLst[0], ptInt]
@@ -803,7 +803,7 @@ class _Roof(ArchComponent.Component):
 
                 if not self.shps or not self.subVolShps:
                     FreeCAD.Console.PrintError(
-                        translate("Arch", "Unable to generate valid roof profile geometry.\\n")
+                        translate("Arch", "Unable to generate valid roof profile geometry.\n")
                     )
                     return
 
