@@ -699,13 +699,13 @@ class _Roof(ArchComponent.Component):
                 ln = len(edges)
 
                 # Empty parameter lists can occur in older or manually edited
-                # documents. Seed them with the same basic values used by the
-                # roof tool before extending them to the perimeter edge count.
+                # documents. Use the public makeRoof() defaults when restoring
+                # the missing values.
                 obj.Angles = adjust_list_len(obj.Angles or [45.0], ln, 45.0)
-                obj.Runs = adjust_list_len(obj.Runs or [1000.0], ln, 1000.0)
+                obj.Runs = adjust_list_len(obj.Runs or [250.0], ln, 250.0)
                 obj.IdRel = adjust_list_len(obj.IdRel or [-1], ln, -1)
-                obj.Thickness = adjust_list_len(obj.Thickness or [100.0], ln, 100.0)
-                obj.Overhang = adjust_list_len(obj.Overhang or [0.0], ln, 0.0)
+                obj.Thickness = adjust_list_len(obj.Thickness or [50.0], ln, 50.0)
+                obj.Overhang = adjust_list_len(obj.Overhang or [100.0], ln, 100.0)
 
                 for i in range(ln):
                     self.makeRoofProfilsDic(
