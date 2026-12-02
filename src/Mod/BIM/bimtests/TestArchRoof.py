@@ -171,3 +171,20 @@ class TestArchRoof(TestArchBase.TestArchBase):
         App.ActiveDocument.recompute()
         vol_new = wall.Shape.Volume
         self.assertNotEqual(vol, vol_new, "Roof sub volume is incorrect")
+
+    def test_line_intersection_with_zero_component_sum(self):
+        """Regression test for a valid intersection rejected by the old denominator test."""
+        operation = "Arch Roof line intersection with zero component sum"
+        self.printTestMessage(operation)
+
+        import ArchRoof
+
+        edge1 = Part.makeLine(App.Vector(0, 0, 0), App.Vector(1, 1, 0))
+        edge2 = Part.makeLine(App.Vector(0.5, 0.5, -1), App.Vector(0.5, 0.5, 1))
+        intersections = ArchRoof.find_inters(edge1, edge2)
+
+        self.assertEqual(len(intersections), 1, "'{}' failed".format(operation))
+        self.assertTrue(
+            intersections[0].isEqual(App.Vector(0.5, 0.5, 0), 1e-7),
+            "'{}' returned the wrong intersection".format(operation),
+        )
