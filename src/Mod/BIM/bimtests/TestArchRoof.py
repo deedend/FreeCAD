@@ -198,7 +198,7 @@ class TestArchRoof(TestArchBase.TestArchBase):
 
         edge1 = Part.makeLine(App.Vector(0, 0, 0), App.Vector(1, 1, 0))
         parallel = Part.makeLine(App.Vector(0, 1, 0), App.Vector(1, 2, 0))
-        skew = Part.makeLine(App.Vector(0.5, 0.5, 1), App.Vector(0.5, 0.5, 2))
+        skew = Part.makeLine(App.Vector(0.5, 0.6, 1), App.Vector(0.5, 0.6, 2))
         outside = Part.makeLine(App.Vector(2, 2, -1), App.Vector(2, 2, 1))
 
         self.assertEqual(
