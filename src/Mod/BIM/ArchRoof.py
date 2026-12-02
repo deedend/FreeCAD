@@ -80,53 +80,40 @@ def find_inters(edge1, edge2, infinite1=True, infinite2=True):
         # return [pt1]
         # elif (pt2 in [pt3, pt4]):
         # return [pt2]
-        norm1 = pt2.sub(pt1).cross(pt3.sub(pt1))
-        norm2 = pt2.sub(pt4).cross(pt3.sub(pt4))
+        vec1 = pt2.sub(pt1)
+        vec2 = pt4.sub(pt3)
+        len1 = vec1.Length
+        len2 = vec2.Length
+        if len1 <= 1e-12 or len2 <= 1e-12:
+            return []  # One of the lines has zero length.
 
-        if not DraftVecUtils.isNull(norm1):
-            try:
-                norm1.normalize()
-            except Part.OCCError:
-                return []
+        # A cross product is zero only when the directions are parallel.
+        # Do not use a sum of its components as a parallelism test: valid
+        # cross products can have components that cancel each other.
+        normal = vec1.cross(vec2)
+        normalLength = normal.Length
+        if normalLength <= 1e-12 * len1 * len2:
+            return []  # Parallel or coincident lines.
 
-        if not DraftVecUtils.isNull(norm2):
-            try:
-                norm2.normalize()
-            except Part.OCCError:
-                return []
+        offset = pt3.sub(pt1)
+        tolerance = 1e-7
+        if abs(offset.dot(normal)) / normalLength > tolerance:
+            return []  # The lines are skew and do not intersect.
 
-        if DraftVecUtils.isNull(norm1.cross(norm2)):
-            vec1 = pt2.sub(pt1)
-            vec2 = pt4.sub(pt3)
-            if DraftVecUtils.isNull(vec1) or DraftVecUtils.isNull(vec2):
-                return []  # One of the lines has zero-length
-            try:
-                vec1.normalize()
-                vec2.normalize()
-            except Part.OCCError:
-                return []
-            norm3 = vec1.cross(vec2)
-            denom = norm3.x + norm3.y + norm3.z
-            if not DraftVecUtils.isNull(norm3) and denom != 0:
-                k = (
-                    (pt3.z - pt1.z) * (vec2.x - vec2.y)
-                    + (pt3.y - pt1.y) * (vec2.z - vec2.x)
-                    + (pt3.x - pt1.x) * (vec2.y - vec2.z)
-                ) / denom
-                vec1.scale(k, k, k)
-                intp = pt1.add(vec1)
+        # Solve for the parameter on the first line using the scalar
+        # triple product. This remains valid for every non-parallel
+        # direction, including cases where cross-product components sum to 0.
+        parameter = offset.cross(vec2).dot(normal) / normal.dot(normal)
+        vec1.scale(parameter, parameter, parameter)
+        intp = pt1.add(vec1)
 
-                if infinite1 is False and not isPtOnEdge(intp, edge1):
-                    return []
+        if infinite1 is False and not isPtOnEdge(intp, edge1):
+            return []
 
-                if infinite2 is False and not isPtOnEdge(intp, edge2):
-                    return []
+        if infinite2 is False and not isPtOnEdge(intp, edge2):
+            return []
 
-                return [intp]
-            else:
-                return []  # Lines have same direction
-        else:
-            return []  # Lines aren't on same plane
+        return [intp]
 
     pt1, pt2, pt3, pt4 = [
         edge1.Vertexes[0].Point,
@@ -380,24 +367,22 @@ class _Roof(ArchComponent.Component):
             return
         if not 0.0 < profilCurr["angle"] < 90.0:
             return
-        profilNext2 = self.findProfil(i + 2)
-        profilBack2 = self.findProfil(i - 2)
         vecCurr = profilCurr["vec"]
-        vecNext2 = profilNext2["vec"]
-        vecBack2 = profilBack2["vec"]
         runs = []
-        if (
-            (not 0 <= profilNext2["idrel"] < numEdges)
-            and 0.0 < profilNext2["angle"] < 90.0
-            and math.isclose(vecCurr.getAngle(vecNext2), math.pi, abs_tol=1e-7)
-        ):
-            runs.append((self.helperCalcApex(profilCurr, profilNext2)))
-        if (
-            (not 0 <= profilBack2["idrel"] < numEdges)
-            and 0.0 < profilBack2["angle"] < 90.0
-            and math.isclose(vecCurr.getAngle(vecBack2), math.pi, abs_tol=1e-7)
-        ):
-            runs.append((self.helperCalcApex(profilCurr, profilBack2)))
+        # The opposite edge is a geometric relationship, not a fixed
+        # position in the perimeter list. Searching all profiles supports
+        # polygons with more than four sides (for example, hexagons).
+        for profilOpposite in self.profilsDico:
+            if profilOpposite is profilCurr:
+                continue
+            if 0 <= profilOpposite["idrel"] < numEdges:
+                continue
+            if not 0.0 < profilOpposite["angle"] < 90.0:
+                continue
+            if math.isclose(
+                vecCurr.getAngle(profilOpposite["vec"]), math.pi, abs_tol=1e-7
+            ):
+                runs.append(self.helperCalcApex(profilCurr, profilOpposite))
         runs.sort()
         if len(runs) != 0 and runs[0] != profilCurr["run"]:
             profilCurr["run"] = runs[0]
@@ -525,6 +510,11 @@ class _Roof(ArchComponent.Component):
             ptInt = ptIntLst[0]
             if otherIsLower:
                 ptRidgeLst = find_inters(profilCurr["ridge"], profilOther["ridge"])
+                if not ptRidgeLst:
+                    FreeCAD.Console.PrintWarning(
+                        translate("Arch", "Unable to determine a roof ridge intersection.\\n")
+                    )
+                    return
                 ptProjLst = [ptRidgeLst[0], ptInt]
             else:
                 ptProjLst = [ptInt]
@@ -623,7 +613,9 @@ class _Roof(ArchComponent.Component):
         else:
             if profilBack["angle"] == 90.0 or profilBack["run"] == 0.0:
                 self.backGable(i)
-            elif profilBack["height"] == profilCurr["height"]:
+            elif math.isclose(
+                profilBack["height"], profilCurr["height"], rel_tol=1e-9, abs_tol=1e-7
+            ):
                 self.backSameHeight(i)
             elif profilBack["height"] < profilCurr["height"]:
                 self.backLower(i)
@@ -634,7 +626,9 @@ class _Roof(ArchComponent.Component):
 
             if profilNext["angle"] == 90.0 or profilNext["run"] == 0.0:
                 self.nextGable(i)
-            elif profilNext["height"] == profilCurr["height"]:
+            elif math.isclose(
+                profilNext["height"], profilCurr["height"], rel_tol=1e-9, abs_tol=1e-7
+            ):
                 self.nextSameHeight(i)
             elif profilNext["height"] < profilCurr["height"]:
                 self.nextLower(i)
@@ -704,11 +698,14 @@ class _Roof(ArchComponent.Component):
 
                 ln = len(edges)
 
-                obj.Angles = adjust_list_len(obj.Angles, ln, obj.Angles[0])
-                obj.Runs = adjust_list_len(obj.Runs, ln, obj.Runs[0])
-                obj.IdRel = adjust_list_len(obj.IdRel, ln, obj.IdRel[0])
-                obj.Thickness = adjust_list_len(obj.Thickness, ln, obj.Thickness[0])
-                obj.Overhang = adjust_list_len(obj.Overhang, ln, obj.Overhang[0])
+                # Empty parameter lists can occur in older or manually edited
+                # documents. Seed them with the same basic values used by the
+                # roof tool before extending them to the perimeter edge count.
+                obj.Angles = adjust_list_len(obj.Angles or [45.0], ln, 45.0)
+                obj.Runs = adjust_list_len(obj.Runs or [1000.0], ln, 1000.0)
+                obj.IdRel = adjust_list_len(obj.IdRel or [-1], ln, -1)
+                obj.Thickness = adjust_list_len(obj.Thickness or [100.0], ln, 100.0)
+                obj.Overhang = adjust_list_len(obj.Overhang or [0.0], ln, 0.0)
 
                 for i in range(ln):
                     self.makeRoofProfilsDic(
@@ -803,6 +800,12 @@ class _Roof(ArchComponent.Component):
                         )  # FreeCAD will crash when extruding with a null vector here
                         self.shps = [face.extrude(Vector(0.0, 0.0, thk))]
                         self.subVolShps = [face.extrude(Vector(0.0, 0.0, self._SUPERSIZE))]
+
+                if not self.shps or not self.subVolShps:
+                    FreeCAD.Console.PrintError(
+                        translate("Arch", "Unable to generate valid roof profile geometry.\\n")
+                    )
+                    return
 
                 ## baseVolume
                 base = self.shps.pop()
