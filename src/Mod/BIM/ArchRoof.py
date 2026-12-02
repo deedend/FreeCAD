@@ -69,9 +69,7 @@ def adjust_list_len(lst, newLn, val):
 
 
 def find_inters(edge1, edge2, infinite1=True, infinite2=True):
-    """Future wrapper for DraftGeomUtils.findIntersection. The function now
-    contains a modified copy of getLineIntersections from that function.
-    """
+    """Return the intersection of two 3D lines, optionally limited to their edges."""
 
     def getLineIntersections(pt1, pt2, pt3, pt4, infinite1, infinite2):
         # if pt1:
