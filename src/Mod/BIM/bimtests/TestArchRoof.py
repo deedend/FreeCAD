@@ -188,3 +188,28 @@ class TestArchRoof(TestArchBase.TestArchBase):
             intersections[0].isEqual(App.Vector(0.5, 0.5, 0), 1e-7),
             "'{}' returned the wrong intersection".format(operation),
         )
+
+    def test_line_intersection_parallel_skew_and_segment_limits(self):
+        """Check parallel, skew, and finite-segment handling in find_inters."""
+        operation = "Arch Roof line intersection edge cases"
+        self.printTestMessage(operation)
+
+        import ArchRoof
+
+        edge1 = Part.makeLine(App.Vector(0, 0, 0), App.Vector(1, 1, 0))
+        parallel = Part.makeLine(App.Vector(0, 1, 0), App.Vector(1, 2, 0))
+        skew = Part.makeLine(App.Vector(0.5, 0.5, 1), App.Vector(0.5, 0.5, 2))
+        outside = Part.makeLine(App.Vector(2, 2, -1), App.Vector(2, 2, 1))
+
+        self.assertEqual(
+            ArchRoof.find_inters(edge1, parallel), [],
+            "'{}': parallel lines should not produce a unique intersection".format(operation),
+        )
+        self.assertEqual(
+            ArchRoof.find_inters(edge1, skew), [],
+            "'{}': skew lines should not intersect".format(operation),
+        )
+        self.assertEqual(
+            ArchRoof.find_inters(edge1, outside, infinite1=False), [],
+            "'{}': intersection outside the first segment should be rejected".format(operation),
+        )
